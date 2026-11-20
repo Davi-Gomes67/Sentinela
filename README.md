@@ -1,4 +1,4 @@
-# 🛡️ Sentinela | Expo SDK 56 + SQLite
+# 🛡️ Sentinela | Expo SDK 58 + SQLite
 
 Aplicativo educativo para identificar golpes digitais. Implementação baseada no documento **E2_Sentinela**, seção 5, seguindo as cinco telas e as três tabelas previstas.
 
@@ -13,17 +13,14 @@ Aplicativo educativo para identificar golpes digitais. Implementação baseada n
 
 ## Executar
 
-Recomendado Node.js compatível com o SDK 56. Instale as dependências:
+Use Node.js 24 LTS (24.3.0 ou superior). Na pasta do projeto:
 
 ```bash
-npm install
-npx expo install --fix
-npx expo start
+npm ci
+npx expo start --clear
 ```
 
-Abra no **Expo Go compatível com SDK 56**. Importante: segundo o anúncio oficial do Expo, a versão 56 do Expo Go **não está disponível diretamente nas lojas**. Em Android, use a versão instalada pelo Expo CLI; no iPhone, siga os caminhos de TestFlight/EAS Go indicados pelo Expo. Alternativamente, use um development build compatível.
-
-Se `npx expo install --fix` ajustar versões secundárias para a matriz do SDK 56, confirme e envie também o `package-lock.json` gerado.
+Leia o QR Code com um Expo Go compatível com o SDK 58. No Android, a versão compatível também pode ser obtida em https://expo.dev/go. Se o Expo Go do seu aparelho usar outro SDK, uma opção é testar pelo navegador com `npm run web`. Para detalhes sobre versões do Expo Go e builds de desenvolvimento, consulte https://docs.expo.dev/troubleshooting/expo-go-version-mismatch/.
 
 ## Estrutura
 
