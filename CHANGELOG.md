@@ -28,5 +28,5 @@ Marcos do código versionado do Sentinela. As datas seguem o horário de Brasíl
 - Ícone do aplicativo.
 
 [1.0.0]: https://github.com/Davi-Gomes67/Sentinela/compare/v0.2.0...v1.0.0
-[0.2.0]: https://github.com/Davi-Gomes67/Sentinela/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Davi-Gomes67/Sentinela/releases/tag/v0.1.0
+[0.2.0]: https://github.com/Davi-Gomes67/Sentinela/compare/688026e31f8a5c1867e7d4ef93c494f235b25799...v0.2.0
+[0.1.0]: https://github.com/Davi-Gomes67/Sentinela/commit/688026e31f8a5c1867e7d4ef93c494f235b25799
