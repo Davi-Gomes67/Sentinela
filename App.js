@@ -1,24 +1,124 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StatusBar, Text, TextInput, TouchableOpacity, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { database, listCategories, listSimulations, randomSimulation, saveAnswer, stats, saveCategory, deleteCategory, saveSimulation, deleteSimulation } from './src/database';
 
-const C={navy:'#1E3A8A',dark:'#122451',amber:'#F59E0B',ink:'#152238',muted:'#68778C',bg:'#F4F7FC',line:'#DAE3F0',white:'#FFFFFF',green:'#0F9D69',red:'#D94343'};
+import { palettes, createStyles, resolveTheme, nextThemePreference } from './src/theme';
+import { readThemePreference, writeThemePreference } from './src/themePreference';
+import { uiIcons } from './src/uiIcons';
+
+const ThemeContext = React.createContext(null);
+const themes = {
+ light: { C: palettes.light, styles: createStyles(palettes.light) },
+ dark: { C: palettes.dark, styles: createStyles(palettes.dark) },
+};
+const useTheme = () => useContext(ThemeContext);
 const levels=['','Fácil','Médio','Difícil'];
 const blankSim={categoria_id:'',mensagem:'',tipo:'golpe',nivel:1,explicacao:''};
 
-function Button({title,onPress,kind='primary',disabled=false,small=false}){return <TouchableOpacity disabled={disabled} onPress={onPress} activeOpacity={0.8} style={[styles.button,kind==='secondary'&&styles.secondary,kind==='amber'&&styles.amber,kind==='danger'&&styles.danger,small&&styles.small,disabled&&{opacity:.5}]}><Text style={[styles.buttonText,kind==='secondary'&&{color:C.navy},kind==='amber'&&{color:C.dark}]}>{title}</Text></TouchableOpacity>}
+function Icon({name,color,size=20}) {
+ return <Image source={uiIcons[name]} style={{width:size,height:size,tintColor:color,flexShrink:0}} resizeMode="contain" accessible={false} accessibilityElementsHidden importantForAccessibility="no"/>;
+}
 
-function Card({children,style}){return <View style={[styles.card,style]}>{children}</View>}
+function Button({title,onPress,kind='primary',disabled=false,small=false,icon,accessibilityLabel}) {
+ const { C, styles } = useTheme();
+ const [focused,setFocused] = useState(false);
+ const textColor = disabled ? C.disabledText : kind==='secondary' ? C.primaryText : kind==='amber' ? C.onAmber : kind==='danger' ? C.onDanger : kind==='dangerOutline' ? C.red : C.onPrimary;
+ return <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel||title} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} onFocus={event=>setFocused(visibleKeyboardFocus(event))} onBlur={()=>setFocused(false)} activeOpacity={0.85} style={[styles.button,kind==='secondary'&&styles.secondary,kind==='amber'&&styles.amber,kind==='danger'&&styles.danger,kind==='dangerOutline'&&styles.dangerOutline,small&&styles.small,disabled&&styles.disabled,focused&&!disabled&&(kind==='amber'?styles.focusAmber:(kind==='secondary'||kind==='dangerOutline')?styles.focus:styles.focusFilled)]}>
+  <View style={styles.buttonContent}>{icon&&<Icon name={icon} color={textColor}/>}<Text style={[styles.buttonText,{color:textColor}]}>{title}</Text></View>
+ </TouchableOpacity>;
+}
 
-function Heading({eyebrow,title,description}){return <View style={{marginBottom:20}}>{eyebrow&&<Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text>}<Text style={styles.heading}>{title}</Text>{description&&<Text style={styles.description}>{description}</Text>}</View>}
+function Card({children,style}) {
+ const { styles } = useTheme();
+ return <View style={[styles.card,style]}>{children}</View>;
+}
 
-function Chip({text,selected,onPress}){return <TouchableOpacity onPress={onPress} style={[styles.chip,selected&&styles.chipActive]}><Text style={[styles.chipText,selected&&{color:C.white}]}>{text}</Text></TouchableOpacity>}
+function Heading({eyebrow,title,description}) {
+ const { styles } = useTheme();
+ return <View style={styles.headingGroup}>
+  {eyebrow&&<Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text>}
+  <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
+  {description&&<Text style={styles.description}>{description}</Text>}
+ </View>;
+}
 
-function Field({label,value,onChangeText,multiline=false,placeholder}){return <View style={{marginBottom:12}}><Text style={styles.label}>{label}</Text><TextInput placeholder={placeholder} placeholderTextColor={'#8996A7'} style={[styles.input,multiline&&{minHeight:100,textAlignVertical:'top'}]} multiline={multiline} value={value} onChangeText={onChangeText}/></View>}
+function Chip({text,selected,onPress}) {
+ const { C, styles } = useTheme();
+ const [focused,setFocused] = useState(false);
+ return <TouchableOpacity accessibilityRole="button" accessibilityLabel={text} accessibilityState={{selected}} onPress={onPress} onFocus={event=>setFocused(visibleKeyboardFocus(event))} onBlur={()=>setFocused(false)} activeOpacity={0.85} style={[styles.chip,selected&&styles.chipActive,focused&&(selected?styles.focusFilled:styles.focus)]}>
+  <View style={styles.chipContent}>{selected&&<Icon name="check" color={C.onPrimary} size={15}/>}<Text style={[styles.chipText,selected&&{color:C.onPrimary}]}>{text}</Text></View>
+ </TouchableOpacity>;
+}
+
+function Field({label,value,onChangeText,multiline=false,placeholder,invalid=false,helper,errorMessage}) {
+ const { C, styles, themeMode } = useTheme();
+ const [focused,setFocused] = useState(false);
+ return <View style={styles.fieldGroup}>
+  <Text style={styles.label}>{label}</Text>
+  <TextInput accessibilityLabel={label} accessibilityHint={invalid?'Campo obrigatório não preenchido':undefined} placeholder={placeholder} placeholderTextColor={C.muted} selectionColor={C.selection} keyboardAppearance={themeMode} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} style={[styles.input,multiline&&styles.multiline,invalid&&styles.inputError,focused&&!invalid&&styles.focus,focused&&invalid&&styles.inputErrorFocus]} multiline={multiline} value={value} onChangeText={onChangeText}/>
+  {invalid&&errorMessage?<Text style={styles.fieldError}>{errorMessage}</Text>:helper?<Text style={styles.fieldHelp}>{helper}</Text>:null}
+ </View>;
+}
+
+function ThemeToggle() {
+ const { C, styles, preference, toggleTheme, themeMode } = useTheme();
+ const [focused,setFocused] = useState(false);
+ const labels = {system:'Auto',light:'Claro',dark:'Escuro'};
+ const fullLabels = {system:'Automático',light:'Claro',dark:'Escuro'};
+ const next = nextThemePreference(preference);
+ return <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Tema: ${fullLabels[preference]}`} accessibilityHint={`Ativar tema ${fullLabels[next]}`} onPress={toggleTheme} onFocus={event=>setFocused(visibleKeyboardFocus(event))} onBlur={()=>setFocused(false)} activeOpacity={0.85} style={[styles.themeToggle,focused&&styles.themeFocus]}>
+  <Icon name={preference==='system'?'auto':themeMode==='dark'?'moon':'sun'} color={C.headerTitle} size={19}/>
+  <Text style={styles.themeToggleText}>Tema: {labels[preference]}</Text>
+ </TouchableOpacity>;
+}
+
+function IconLabel({name,children,style,color,size=19}) {
+ const { C,styles } = useTheme();
+ return <View style={styles.iconLabel}><Icon name={name} color={color||C.heading} size={size}/><Text style={[style,styles.iconLabelText]}>{children}</Text></View>;
+}
+
+function FormModal({children,onClose}) {
+ const {styles} = useTheme();
+ return <Modal transparent visible onRequestClose={onClose} animationType="none" statusBarTranslucent={false}>
+  <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={styles.modalRoot}>
+   <View style={styles.overlay}>
+    <ScrollView style={styles.modalFrame} contentContainerStyle={styles.modal} keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
+     {children}
+    </ScrollView>
+   </View>
+  </KeyboardAvoidingView>
+ </Modal>;
+}
+
+function visibleKeyboardFocus(event) {
+ if (Platform.OS !== 'web') return true;
+ const target = event?.target;
+ try { return typeof target?.matches === 'function' ? target.matches(':focus-visible') : true; } catch { return true; }
+}
+
+function NavItem({ico,label,selected,onPress}) {
+ const { C, styles } = useTheme();
+ const [focused,setFocused] = useState(false);
+ const color = selected ? C.primaryText : C.muted;
+ return <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} accessibilityState={{selected}} onPress={onPress} onFocus={event=>setFocused(visibleKeyboardFocus(event))} onBlur={()=>setFocused(false)} activeOpacity={0.85} style={[styles.navItem,selected&&styles.navActive,focused&&styles.focus]}>
+  <Icon name={ico} color={color} size={22}/>
+  <Text style={[styles.navLabel,{color},selected&&styles.navLabelActive]}>{label}</Text>
+  <View accessible={false} style={[styles.navIndicator,selected&&styles.navIndicatorActive]}/>
+ </TouchableOpacity>;
+}
 
 function AppInner(){
+ const { C, styles, themeMode } = useTheme();
+ const {width,fontScale} = useWindowDimensions();
+ const compactHeader = width < 390 || fontScale >= 1.3;
+ const wideLayout = width >= 860 && fontScale < 1.3;
+ const scrollRef = useRef(null);
+ const bar = <StatusBar barStyle={themeMode==='dark'?'light-content':'dark-content'} backgroundColor={C.bg}/>;
  const [screen,setScreen]=useState('inicio'),[ready,setReady]=useState(false),[error,setError]=useState(''),[categories,setCategories]=useState([]),[items,setItems]=useState([]),[summary,setSummary]=useState(null),[current,setCurrent]=useState(null),[result,setResult]=useState(null),[filterCategory,setFilterCategory]=useState(null),[filterLevel,setFilterLevel]=useState(null),[mode,setMode]=useState(null),[editingCat,setEditingCat]=useState({nome:'',descricao:''}),[editingSim,setEditingSim]=useState({...blankSim}),[busy,setBusy]=useState(false);
+
+ // Cada etapa começa no topo, sem perder o progresso ou os filtros.
+ useEffect(()=>{scrollRef.current?.scrollTo({y:0,animated:false});},[screen,current?.id]);
 
  const [simulationSubmitted, setSimulationSubmitted] = useState(false);
  const simulationErrors = [
@@ -39,6 +139,10 @@ function AppInner(){
   return perform(() => saveSimulation(editingSim));
  };
 
+ const filteredItems = items.filter(i=>(filterCategory===null||i.categoria_id===filterCategory)&&(filterLevel===null||i.nivel===filterLevel));
+ const filtersActive = filterCategory!==null||filterLevel!==null;
+ const clearFilters = ()=>{setFilterCategory(null);setFilterLevel(null);};
+
  const refresh=useCallback(async()=>{const [c,i,s]=await Promise.all([listCategories(),listSimulations(),stats()]);setCategories(c);setItems(i);setSummary(s)},[]);
  useEffect(()=>{(async()=>{try{await database();await refresh();setReady(true)}catch(e){setError(String(e))}})()},[refresh]);
 
@@ -52,54 +156,61 @@ function AppInner(){
 
  const confirmDelete=(name,fn)=>Alert.alert('Confirmar exclusão',`Excluir ${name}? Os registros relacionados também serão apagados.`,[{text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:()=>perform(fn)}]);
 
- if(error)return <SafeAreaView style={styles.root}><View style={styles.center}><Text style={styles.heading}>Erro ao abrir banco de dados</Text><Text>{error}</Text></View></SafeAreaView>;
+ if(error)return <SafeAreaView style={styles.root}>{bar}<View style={styles.center}><Text style={styles.heading}>Erro ao abrir banco de dados</Text><Text style={styles.body}>{error}</Text></View></SafeAreaView>;
 
- if(!ready)return <SafeAreaView style={styles.root}><View style={styles.center}><ActivityIndicator size="large" color={C.navy}/><Text style={styles.description}>Preparando o Sentinela...</Text></View></SafeAreaView>;
+ if(!ready)return <SafeAreaView style={styles.root}>{bar}<View style={styles.center}><ActivityIndicator size="large" color={C.primaryText}/><Text style={styles.description}>Preparando o Sentinela...</Text></View></SafeAreaView>;
 
  return <SafeAreaView style={styles.root}>
- <StatusBar barStyle="light-content" backgroundColor={C.dark}/>
+ {bar}
 
  <View style={styles.top}>
+ <View style={[styles.topInner,compactHeader&&styles.topCompact]}>
   <View style={styles.brandMark}>
    <Image
     source={require('./assets/icon.png')}
-    style={{width:42,height:42,borderRadius:14}}
+    style={styles.brandImage}
     resizeMode="contain"
     accessible={false}
    />
   </View>
-  <View style={{flex:1}}>
+  <View style={[styles.brandCopy,compactHeader&&styles.brandCopyCompact]}>
    <Text style={styles.brand}>SENTINELA</Text>
    <Text style={styles.brandSub}>Treine seu olhar contra golpes digitais</Text>
   </View>
-  <Text style={{color:'#B8C9FF',fontSize:11}}>EQUIPE 03</Text>
+  <View style={compactHeader&&styles.themeCompact}>
+   <ThemeToggle/>
+  </View>
+ </View>
  </View>
 
  <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1}}>
- <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+ <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content,width<360&&styles.contentCompact]} scrollEnabled={!mode} accessibilityElementsHidden={!!mode} importantForAccessibility={mode?'no-hide-descendants':'auto'}>
 
  {screen==='inicio'&&<>
  <Heading eyebrow="Sua central de segurança" title="Aprenda a identificar golpes" description="Analise mensagens fictícias, descubra os sinais de alerta e evolua a cada resposta."/>
- <Card style={{backgroundColor:C.navy}}>
+ <View style={[styles.homeLayout,wideLayout&&styles.homeWide]}>
+ <View style={[styles.homeColumn,wideLayout&&styles.homeColumnWide]}>
+ <Card style={styles.progressCard}>
  <Text style={styles.lightLabel}>SEU PROGRESSO</Text>
  <View style={styles.between}>
  <Text style={styles.bigLight}>Nível {summary.nivel}</Text>
- <Text style={styles.bigLight}>{summary.pontos} pts</Text>
+ <Text style={styles.pointsLight}>{summary.pontos} pts</Text>
  </View>
- <View style={styles.progressOuter}><View style={[styles.progressInner,{width:`${summary.progresso}%`}]}/></View>
- <Text style={{color:'#D8E3FF',marginTop:10}}>{100-summary.progresso} pontos para o próximo nível</Text>
+ <View accessible accessibilityRole="progressbar" accessibilityLabel="Progresso para o próximo nível" accessibilityValue={{min:0,max:100,now:summary.progresso}} style={styles.progressOuter}><View style={[styles.progressInner,{width:`${summary.progresso}%`}]}/></View>
+ <Text style={styles.progressNote}>{100-summary.progresso} pontos para o próximo nível</Text>
  </Card>
- <View style={{height:14}}/>
- <Button title="Iniciar simulação  →" onPress={()=>start()}/>
- <Card style={{marginTop:16,borderColor:'#F9D58D',backgroundColor:'#FFF9EA'}}>
- <Text style={styles.eyebrow}>⚡ DESAFIO RECOMENDADO</Text>
+ <Button title="Iniciar simulação" icon="arrow" onPress={()=>start()}/>
+ </View>
+ <Card style={[styles.recommendationCard,wideLayout&&styles.homeColumnWide]}>
+ <IconLabel name="bolt" style={styles.eyebrow} color={C.accent}>DESAFIO RECOMENDADO</IconLabel>
  <Text style={styles.cardTitle}>{summary.recomendada?summary.recomendada.nome:'Comece seu treinamento'}</Text>
- <Text style={styles.description}>{summary.recomendada?`Você errou ${summary.recomendada.erros} vez(es) nessa categoria. Que tal praticar?`:'Responda às simulações para receber recomendações personalizadas.'}</Text>
- <Button title="Treinar agora" kind="amber" small onPress={()=>start(summary.recomendada?.id??null)}/>
+ <Text style={styles.description}>{summary.recomendada?`Você errou ${summary.recomendada.erros} ${summary.recomendada.erros===1?'vez':'vezes'} nessa categoria. Que tal praticar?`:'Responda às simulações para receber recomendações personalizadas.'}</Text>
+ <View style={styles.recommendationAction}><Button title="Treinar agora" kind="amber" small onPress={()=>start(summary.recomendada?.id??null)}/></View>
  </Card>
+ </View>
  <View style={styles.two}>
- <View style={{flex:1}}><Button title="📊 Desempenho" kind="secondary" onPress={()=>go('desempenho')}/></View>
- <View style={{flex:1}}><Button title="📚 Conteúdo" kind="secondary" onPress={()=>go('conteudo')}/></View>
+ <View style={styles.half}><Button title="Desempenho" icon="chart" kind="secondary" onPress={()=>go('desempenho')}/></View>
+ <View style={styles.half}><Button title="Conteúdo" icon="book" kind="secondary" onPress={()=>go('conteudo')}/></View>
  </View>
  <Text style={styles.footnote}>Todas as mensagens e endereços são fictícios. O app funciona offline, sem conta ou coleta de dados pessoais.</Text>
  </>}
@@ -107,35 +218,35 @@ function AppInner(){
  {screen==='simulacao'&&current&&<>
  <Heading eyebrow={`Categoria: ${current.categoria}`} title="Essa mensagem é confiável?" description={`Dificuldade: ${levels[current.nivel]} · Leia com atenção antes de escolher.`}/>
  <Card>
- <Text style={styles.eyebrow}>📩 MENSAGEM RECEBIDA (SIMULAÇÃO)</Text>
+ <IconLabel name="mail" style={styles.eyebrow} color={C.accent}>MENSAGEM RECEBIDA (SIMULAÇÃO)</IconLabel>
  <View style={styles.message}><Text style={styles.messageText}>{current.mensagem}</Text></View>
  <Text style={styles.description}>Observe os links, o pedido de informações e a urgência da mensagem.</Text>
  </Card>
  <View style={{height:12}}/>
- <Button title="🚩 Suspeita de golpe" kind="danger" disabled={busy} onPress={()=>answer('golpe')}/>
+ <Button title="Suspeita de golpe" icon="flag" kind="danger" disabled={busy} onPress={()=>answer('golpe')}/>
  <View style={{height:10}}/>
- <Button title="✓ Parece legítima" disabled={busy} onPress={()=>answer('legitima')}/>
+ <Button title="Parece legítima" icon="check" disabled={busy} onPress={()=>answer('legitima')}/>
  <View style={{height:10}}/>
  <Button title="Voltar ao início" kind="secondary" onPress={()=>go('inicio')}/>
  </>}
 
  {screen==='resultado'&&current&&result&&<>
  <Heading eyebrow="Análise concluída" title={result.correct?'Boa! Você acertou.':'Quase! Vamos aprender.'} description="Entender o motivo é mais importante que acertar por sorte."/>
- <Card style={{borderColor:result.correct?'#B7E7D4':'#FFD1D1',backgroundColor:result.correct?'#EEFFF7':'#FFF4F4'}}>
- <Text style={[styles.resultBig,{color:result.correct?C.green:C.red}]}>{result.correct?'✓ Resposta correta':'! Resposta incorreta'}</Text>
+ <Card style={{borderColor:result.correct?C.successBorder:C.errorBorder,backgroundColor:result.correct?C.successBg:C.errorBg}}>
+ <IconLabel name={result.correct?"check":"alert"} color={result.correct?C.green:C.red} style={[styles.resultBig,{color:result.correct?C.green:C.red}]} size={24}>{result.correct?'Resposta correta':'Resposta incorreta'}</IconLabel>
  <Text style={styles.cardTitle}>{result.correct?`+${result.pts} pontos`:`${result.pts} pontos`}</Text>
  <Text style={styles.description}>A classificação correta era: <Text style={{fontWeight:'800'}}>{current.tipo==='golpe'?'Suspeita de golpe':'Legítima'}</Text>.</Text>
  </Card>
  <Card style={{marginTop:14}}>
- <Text style={styles.cardTitle}>🔎 Sinais de alerta e explicação</Text>
+ <IconLabel name="search" style={styles.cardTitle}>Sinais de alerta e explicação</IconLabel>
  <Text style={styles.body}>{current.explicacao}</Text>
  </Card>
  <Card style={{marginTop:14}}>
- <Text style={styles.cardTitle}>🧠 Como se proteger</Text>
+ <IconLabel name="shield" style={styles.cardTitle}>Como se proteger</IconLabel>
  <Text style={styles.body}>Não compartilhe senhas, tokens ou códigos. Verifique mensagens nos aplicativos e canais oficiais, sem seguir links inesperados.</Text>
  </Card>
  <View style={{height:16}}/>
- <Button title="Próxima simulação  →" onPress={()=>start()}/>
+ <Button title="Próxima simulação" icon="arrow" onPress={()=>start()}/>
  <View style={{height:10}}/>
  <Button title="Voltar ao início" kind="secondary" onPress={()=>go('inicio')}/>
  </>}
@@ -143,166 +254,165 @@ function AppInner(){
  {screen==='desempenho'&&<>
  <Heading eyebrow="Seu aprendizado" title="Desempenho" description="Veja onde você foi bem e quais golpes merecem mais atenção."/>
  <View style={styles.two}>
- <Card style={{flex:1}}>
- <Text style={styles.eyebrow}>ACERTOS</Text>
+ <Card style={styles.half}>
+ <IconLabel name="check" style={styles.metricLabel} color={C.green}>Acertos</IconLabel>
  <Text style={[styles.metric,{color:C.green}]}>{summary.acertos}</Text>
  </Card>
- <Card style={{flex:1}}>
- <Text style={styles.eyebrow}>ERROS</Text>
+ <Card style={styles.half}>
+ <IconLabel name="alert" style={styles.metricLabel} color={C.red}>Erros</IconLabel>
  <Text style={[styles.metric,{color:C.red}]}>{summary.total-summary.acertos}</Text>
  </Card>
  </View>
  <Card style={{marginTop:14}}>
  <Text style={styles.cardTitle}>Resultado geral</Text>
  <Text style={styles.body}>{summary.total?Math.round(summary.acertos/summary.total*100):0}% de acerto em {summary.total} {summary.total === 1 ? 'tentativa' : 'tentativas'} · {summary.pontos} pontos.</Text>
+ <View accessible accessibilityRole="progressbar" accessibilityLabel="Percentual geral de acertos" accessibilityValue={{min:0,max:100,now:summary.total?Math.round(summary.acertos/summary.total*100):0}} style={[styles.progressOuter,styles.overviewTrack]}>
+  <View style={[styles.progressInner,{backgroundColor:C.green,width:`${summary.total?Math.round(summary.acertos/summary.total*100):0}%`}]}/>
+ </View>
  </Card>
- <Text style={[styles.cardTitle,{marginTop:22,marginBottom:12}]}>Erros por categoria</Text>
- {summary.categories.map(c=><Card key={c.id} style={{marginBottom:10}}>
+ {summary.total===0&&<Card style={styles.emptyCard}><IconLabel name="chart" style={styles.cardTitle}>Seu progresso começa aqui</IconLabel><Text style={styles.description}>Responda à primeira simulação para acompanhar seus resultados.</Text><Button title="Iniciar simulação" kind="secondary" onPress={()=>start()}/></Card>}
+ <Text accessibilityRole="header" style={styles.sectionTitle}>Erros por categoria</Text>
+ {summary.categories.length===0&&<Card style={styles.emptyCard}><Text style={styles.body}>Nenhuma categoria disponível no momento.</Text></Card>}
+ <View style={[styles.cardList,wideLayout&&styles.cardListWide]}>
+ {summary.categories.map(c=><Card key={c.id} style={wideLayout&&styles.listCardWide}>
  <View style={styles.between}>
  <Text style={[styles.body,{flex:1,fontWeight:'700'}]}>{c.nome}</Text>
- <Text style={{fontWeight:'800',color:C.amber}}>{c.erros} {c.erros === 1 ? 'erro' : 'erros'}</Text>
+ <Text style={{fontWeight:'800',color:C.accent}}>{c.erros} {c.erros === 1 ? 'erro' : 'erros'}</Text>
  </View>
- <View style={[styles.progressOuter,{backgroundColor:'#E6EBF2',marginVertical:10}]}>
- <View style={[styles.progressInner,{backgroundColor:C.amber,width:`${c.tentativas?Math.round(c.erros/c.tentativas*100):0}%`}]}/>
+ <View accessible accessibilityRole="progressbar" accessibilityLabel={`Percentual de erros em ${c.nome}`} accessibilityValue={{min:0,max:100,now:c.tentativas?Math.round(c.erros/c.tentativas*100):0}} style={[styles.progressOuter,{backgroundColor:C.categoryTrack,marginVertical:10}]}>
+ <View style={[styles.progressInner,{backgroundColor:C.categoryFill,width:`${c.tentativas?Math.round(c.erros/c.tentativas*100):0}%`}]}/>
  </View>
  <Text style={styles.description}>{c.acertos} acertos · {c.tentativas} respostas</Text>
- <Button title="Treinar esta categoria" kind="secondary" small onPress={()=>start(c.id)}/>
+ <View style={styles.cardActions}><Button title="Treinar esta categoria" accessibilityLabel={`Treinar ${c.nome}`} kind="secondary" small onPress={()=>start(c.id)}/></View>
  </Card>)}
+ </View>
  <Button title="Voltar ao início" kind="secondary" onPress={()=>go('inicio')}/>
  </>}
 
  {screen==='conteudo'&&<>
  <Heading eyebrow="Biblioteca de treinamento" title="Conteúdo" description="Filtre, cadastre, edite e exclua categorias e simulações de forma local."/>
+ <Card style={styles.filterCard}>
+ <Text accessibilityRole="header" style={styles.cardTitle}>Filtros</Text>
  <Text style={styles.label}>Filtrar categoria</Text>
- <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom:12}}>
+ <View style={styles.filterChoices}>
  <Chip text="Todas" selected={filterCategory===null} onPress={()=>setFilterCategory(null)}/>
  {categories.map(c=><Chip key={c.id} text={c.nome} selected={filterCategory===c.id} onPress={()=>setFilterCategory(c.id)}/>)}
- </ScrollView>
+ </View>
  <Text style={styles.label}>Filtrar dificuldade</Text>
- <View style={{flexDirection:'row',flexWrap:'wrap',marginBottom:12}}>
+ <View style={styles.filterChoicesLast}>
  {[null,1,2,3].map(l=><Chip key={String(l)} text={l===null?'Todas':levels[l]} selected={filterLevel===l} onPress={()=>setFilterLevel(l)}/>)}
  </View>
+ {filtersActive&&<Button title="Limpar filtros" kind="secondary" small onPress={clearFilters}/>}
+ </Card>
  <View style={styles.two}>
- <View style={{flex:1}}><Button title="+ Categoria" kind="secondary" small onPress={()=>{setEditingCat({nome:'',descricao:''});setMode('categoria')}}/></View>
- <View style={{flex:1}}><Button title="+ Simulação" small onPress={()=>openSimulationForm({...blankSim,categoria_id:String(categories[0]?.id||'')})}/></View>
+ <View style={styles.half}><Button title="+ Categoria" kind="secondary" small onPress={()=>{setEditingCat({nome:'',descricao:''});setMode('categoria')}}/></View>
+ <View style={styles.half}><Button title="+ Simulação" small onPress={()=>openSimulationForm({...blankSim,categoria_id:String(categories[0]?.id||'')})}/></View>
  </View>
- <Text style={[styles.cardTitle,{marginVertical:14}]}>Categorias ({categories.length})</Text>
- {categories.map(c=><Card key={c.id} style={{marginBottom:8}}>
+ <Text accessibilityRole="header" style={styles.sectionTitle}>Categorias ({categories.length})</Text>
+ {categories.length===0&&<Card style={styles.emptyCard}><IconLabel name="book" style={styles.cardTitle}>Nenhuma categoria cadastrada</IconLabel><Text style={styles.description}>Use o botão + Categoria para começar.</Text></Card>}
+ <View style={[styles.cardList,wideLayout&&styles.cardListWide]}>
+ {categories.map(c=><Card key={c.id} style={wideLayout&&styles.listCardWide}>
  <Text style={styles.cardTitle}>{c.nome}</Text>
- <Text style={styles.description}>{c.descricao}</Text>
- <View style={styles.two}>
- <View style={{flex:1}}><Button title="Editar" kind="secondary" small onPress={()=>{setEditingCat({...c});setMode('categoria')}}/></View>
- <View style={{flex:1}}><Button title="Excluir" kind="danger" small onPress={()=>confirmDelete(`a categoria “${c.nome}”`,()=>deleteCategory(c.id))}/></View>
+ <Text style={styles.description}>{c.descricao||'Sem descrição.'}</Text>
+ <View style={[styles.two,styles.cardActions]}>
+ <View style={styles.half}><Button title="Editar" accessibilityLabel={`Editar categoria ${c.nome}`} kind="secondary" small onPress={()=>{setEditingCat({...c});setMode('categoria')}}/></View>
+ <View style={styles.half}><Button title="Excluir" accessibilityLabel={`Excluir categoria ${c.nome}`} kind="dangerOutline" small onPress={()=>confirmDelete(`a categoria “${c.nome}”`,()=>deleteCategory(c.id))}/></View>
  </View>
  </Card>)}
- <Text style={[styles.cardTitle,{marginTop:18,marginBottom:12}]}>Simulações ({items.filter(i=>(filterCategory===null||i.categoria_id===filterCategory)&&(filterLevel===null||i.nivel===filterLevel)).length})</Text>
- {items.filter(i=>(filterCategory===null||i.categoria_id===filterCategory)&&(filterLevel===null||i.nivel===filterLevel)).map(i=><Card key={i.id} style={{marginBottom:10}}>
+ </View>
+ <Text accessibilityRole="header" style={styles.sectionTitle}>Simulações ({filteredItems.length})</Text>
+ {filteredItems.length===0&&<Card style={styles.emptyCard}><IconLabel name="search" style={styles.cardTitle}>{filtersActive?'Nenhum resultado encontrado':'Nenhuma simulação cadastrada'}</IconLabel><Text style={styles.description}>{filtersActive?'Experimente outros filtros ou limpe a seleção para ver todas as simulações.':'Use o botão + Simulação para adicionar conteúdo.'}</Text>{filtersActive&&<Button title="Limpar filtros" kind="secondary" small onPress={clearFilters}/>}</Card>}
+ <View style={[styles.cardList,wideLayout&&styles.cardListWide]}>
+ {filteredItems.map(i=><Card key={i.id} style={wideLayout&&styles.listCardWide}>
  <Text style={styles.eyebrow}>{i.categoria} · {levels[i.nivel]} · {i.tipo==='golpe'?'GOLPE':'LEGÍTIMA'}</Text>
  <Text style={styles.body}>{i.mensagem}</Text>
- <View style={styles.two}>
- <View style={{flex:1}}><Button title="Editar" kind="secondary" small onPress={()=>openSimulationForm({...i,categoria_id:String(i.categoria_id)})}/></View>
- <View style={{flex:1}}><Button title="Excluir" kind="danger" small onPress={()=>confirmDelete('esta simulação',()=>deleteSimulation(i.id))}/></View>
+ <View style={[styles.two,styles.cardActions]}>
+ <View style={styles.half}><Button title="Editar" accessibilityLabel={`Editar simulação de ${i.categoria}`} kind="secondary" small onPress={()=>openSimulationForm({...i,categoria_id:String(i.categoria_id)})}/></View>
+ <View style={styles.half}><Button title="Excluir" accessibilityLabel={`Excluir simulação de ${i.categoria}`} kind="dangerOutline" small onPress={()=>confirmDelete('esta simulação',()=>deleteSimulation(i.id))}/></View>
  </View>
  </Card>)}
+ </View>
  <Button title="Voltar ao início" kind="secondary" onPress={()=>go('inicio')}/>
  </>}
 
- {screen==='conteudo'&&mode==='categoria'&&<View style={styles.overlay}>
- <View style={styles.modal}>
- <Text style={styles.cardTitle}>{editingCat.id?'Editar':'Nova'} categoria</Text>
- <Field label="Nome *" value={editingCat.nome} onChangeText={v=>setEditingCat(p=>({...p,nome:v}))}/>
- <Field label="Descrição" value={editingCat.descricao} onChangeText={v=>setEditingCat(p=>({...p,descricao:v}))} multiline/>
+ </ScrollView>
+
+ {screen==='conteudo'&&mode==='categoria'&&<FormModal onClose={()=>setMode(null)}>
+ <Text accessibilityRole="header" style={styles.modalTitle}>{editingCat.id?'Editar':'Nova'} categoria</Text>
+ <Text style={styles.formHint}>Os campos com * são obrigatórios.</Text>
+ <Field label="Nome *" helper={!editingCat.nome.trim()?"Preencha o nome para habilitar o botão Salvar.":undefined} placeholder="Ex.: Falsa entrega" value={editingCat.nome} onChangeText={v=>setEditingCat(p=>({...p,nome:v}))}/>
+ <Field label="Descrição" placeholder="Descreva a categoria" value={editingCat.descricao} onChangeText={v=>setEditingCat(p=>({...p,descricao:v}))} multiline/>
  <Button title="Salvar categoria" disabled={busy||!editingCat.nome.trim()} onPress={()=>perform(()=>saveCategory(editingCat))}/>
  <Button title="Cancelar" kind="secondary" onPress={()=>setMode(null)}/>
- </View>
- </View>}
+ </FormModal>}
 
- {screen==='conteudo'&&mode==='simulacao'&&<View style={styles.overlay}>
- <ScrollView contentContainerStyle={styles.modal} keyboardShouldPersistTaps="handled">
- <Text style={styles.cardTitle}>{editingSim.id?'Editar':'Nova'} simulação</Text>
+ {screen==='conteudo'&&mode==='simulacao'&&<FormModal onClose={()=>setMode(null)}>
+ <Text accessibilityRole="header" style={styles.modalTitle}>{editingSim.id?'Editar':'Nova'} simulação</Text>
+ <Text style={styles.formHint}>Os campos com * são obrigatórios.</Text>
  <Text style={styles.label}>Categoria *</Text>
- <ScrollView horizontal style={{maxHeight:48,marginBottom:12}}>
+ <View style={[styles.formChoices,simulationSubmitted&&!editingSim.categoria_id&&styles.choiceError]}>
  {categories.map(c=><Chip key={c.id} text={c.nome} selected={String(editingSim.categoria_id)===String(c.id)} onPress={()=>setEditingSim(p=>({...p,categoria_id:String(c.id)}))}/>)}
- </ScrollView>
- <Field label="Mensagem fictícia *" value={editingSim.mensagem} onChangeText={v=>setEditingSim(p=>({...p,mensagem:v}))} multiline/>
+ </View>
+ {categories.length===0&&<Text style={styles.fieldHelp}>Crie uma categoria em Conteúdo antes de cadastrar uma simulação.</Text>}
+ {simulationSubmitted&&!editingSim.categoria_id&&<Text style={styles.fieldError}>Selecione uma categoria.</Text>}
+ <Field label="Mensagem fictícia *" errorMessage="Informe a mensagem fictícia." invalid={simulationSubmitted&&!editingSim.mensagem.trim()} placeholder="Digite a mensagem simulada" value={editingSim.mensagem} onChangeText={v=>setEditingSim(p=>({...p,mensagem:v}))} multiline/>
  <Text style={styles.label}>Classificação</Text>
- <View style={{flexDirection:'row'}}>
+ <View style={styles.formChoices}>
  <Chip text="Golpe" selected={editingSim.tipo==='golpe'} onPress={()=>setEditingSim(p=>({...p,tipo:'golpe'}))}/>
  <Chip text="Legítima" selected={editingSim.tipo==='legitima'} onPress={()=>setEditingSim(p=>({...p,tipo:'legitima'}))}/>
  </View>
  <Text style={styles.label}>Dificuldade</Text>
- <View style={{flexDirection:'row',marginBottom:12}}>
+ <View style={styles.formChoices}>
  {[1,2,3].map(l=><Chip key={l} text={levels[l]} selected={editingSim.nivel===l} onPress={()=>setEditingSim(p=>({...p,nivel:l}))}/>)}
  </View>
- <Field label="Explicação e dicas de proteção *" value={editingSim.explicacao} onChangeText={v=>setEditingSim(p=>({...p,explicacao:v}))} multiline/>
+ <Field label="Explicação e dicas de proteção *" errorMessage="Informe a explicação e as dicas de proteção." invalid={simulationSubmitted&&!editingSim.explicacao.trim()} placeholder="Explique a classificação e como se proteger" value={editingSim.explicacao} onChangeText={v=>setEditingSim(p=>({...p,explicacao:v}))} multiline/>
 
  {simulationSubmitted && simulationErrors.length > 0 && (
-  <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{color:C.red,marginBottom:8}}>
+  <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.errorText}>
    {simulationErrors.join(' ')}
   </Text>
  )}
 
  <Button title="Salvar simulação" disabled={busy} onPress={submitSimulation}/>
  <Button title="Cancelar" kind="secondary" onPress={()=>setMode(null)}/>
- </ScrollView>
- </View>}
+ </FormModal>}
 
- </ScrollView>
  </KeyboardAvoidingView>
 
  <View style={styles.nav}>
- {[['inicio','⌂','Início'],['desempenho','▥','Desempenho'],['conteudo','▤','Conteúdo']].map(([key,ico,label])=><TouchableOpacity key={key} onPress={()=>go(key)} style={styles.navItem}>
- <Text style={[styles.navIcon,{color:screen===key?C.navy:C.muted}]}>{ico}</Text>
- <Text style={[styles.navLabel,{color:screen===key?C.navy:C.muted}]}>{label}</Text>
- </TouchableOpacity>)}
+  <View style={styles.navInner}>
+   {[['inicio','home','Início'],['desempenho','chart','Desempenho'],['conteudo','book','Conteúdo']].map(([key,ico,label])=><NavItem key={key} ico={ico} label={label} selected={screen===key||(key==='inicio'&&(screen==='simulacao'||screen==='resultado'))} onPress={()=>go(key)}/>)}
+  </View>
  </View>
  </SafeAreaView>
 }
 
 export default function App(){
- return <SafeAreaProvider><AppInner/></SafeAreaProvider>
+ const systemScheme = useColorScheme();
+ const [preference,setPreference] = useState('system');
+ const preferenceRef = useRef('system');
+ const changedRef = useRef(false);
+ const pendingWrite = useRef(Promise.resolve());
+ useEffect(()=>{
+  let active=true;
+  readThemePreference().then(value=>{
+   if(active&&!changedRef.current&&['system','light','dark'].includes(value)){
+    preferenceRef.current=value;
+    setPreference(value);
+   }
+  });
+  return ()=>{active=false;};
+ },[]);
+ const themeMode=resolveTheme(preference,systemScheme);
+ const toggleTheme=useCallback(()=>{
+  const current=preferenceRef.current;
+  const next=nextThemePreference(current);
+  changedRef.current=true;
+  preferenceRef.current=next;
+  setPreference(next);
+  // Serializa gravações para que toques rápidos não restaurem um tema antigo.
+  pendingWrite.current=pendingWrite.current.then(()=>writeThemePreference(next)).catch(()=>{});
+ },[]);
+ const theme={...themes[themeMode],preference,themeMode,toggleTheme};
+ return <SafeAreaProvider><ThemeContext.Provider value={theme}><AppInner/></ThemeContext.Provider></SafeAreaProvider>;
 }
-
-const styles=StyleSheet.create({
- root:{flex:1,backgroundColor:C.bg},
- center:{flex:1,justifyContent:'center',padding:30},
- top:{backgroundColor:C.dark,flexDirection:'row',alignItems:'center',paddingHorizontal:20,paddingVertical:15,gap:12},
- brandMark:{height:42,width:42,backgroundColor:'#324C94',borderRadius:14,alignItems:'center',justifyContent:'center'},
- brand:{fontSize:19,fontWeight:'900',letterSpacing:2.5,color:C.white},
- brandSub:{fontSize:10,color:'#CFDBF9',marginTop:2},
- content:{padding:20,paddingBottom:35},
- eyebrow:{fontSize:11,fontWeight:'900',color:C.amber,letterSpacing:1.1,marginBottom:9},
- heading:{fontSize:29,fontWeight:'900',color:C.dark,letterSpacing:-.7},
- description:{fontSize:13,color:C.muted,lineHeight:20,marginTop:8},
- card:{backgroundColor:C.white,borderRadius:18,padding:18,borderWidth:1,borderColor:C.line},
- cardTitle:{fontSize:17,fontWeight:'800',color:C.dark,marginBottom:5},
- lightLabel:{fontSize:11,color:'#C9D9FF',letterSpacing:1,fontWeight:'800'},
- bigLight:{color:C.white,fontSize:24,fontWeight:'900',marginTop:12},
- between:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
- progressOuter:{height:10,borderRadius:10,backgroundColor:'#5770AD',overflow:'hidden',marginTop:16},
- progressInner:{height:'100%',backgroundColor:C.amber,borderRadius:10},
- button:{backgroundColor:C.navy,paddingVertical:15,paddingHorizontal:12,borderRadius:12,alignItems:'center',justifyContent:'center',marginTop:5},
- buttonText:{color:C.white,fontWeight:'900',fontSize:14,textAlign:'center'},
- secondary:{backgroundColor:C.white,borderColor:C.line,borderWidth:1},
- amber:{backgroundColor:C.amber},
- danger:{backgroundColor:C.red},
- small:{paddingVertical:11},
- two:{flexDirection:'row',gap:10,marginTop:12},
- footnote:{color:C.muted,fontSize:11,lineHeight:17,marginTop:20,textAlign:'center'},
- message:{backgroundColor:'#F5F7FA',padding:20,borderRadius:12,borderWidth:1,borderColor:'#DFE5ED',marginVertical:12},
- messageText:{fontSize:17,color:C.ink,lineHeight:27},
- resultBig:{fontSize:22,fontWeight:'900',marginBottom:12},
- body:{fontSize:14,color:C.ink,lineHeight:23},
- metric:{fontSize:35,fontWeight:'900'},
- chip:{borderRadius:30,paddingVertical:10,paddingHorizontal:14,backgroundColor:'#E9EDF6',marginRight:8,marginBottom:6},
- chipActive:{backgroundColor:C.navy},
- chipText:{color:C.dark,fontSize:12,fontWeight:'700'},
- nav:{flexDirection:'row',backgroundColor:C.white,borderTopWidth:1,borderColor:C.line,paddingVertical:10},
- navItem:{flex:1,alignItems:'center',justifyContent:'center'},
- navIcon:{fontSize:25,fontWeight:'800'},
- navLabel:{fontSize:10,fontWeight:'800'},
- label:{fontSize:12,fontWeight:'800',color:C.dark,marginBottom:7},
- input:{borderWidth:1,borderColor:C.line,borderRadius:10,padding:12,fontSize:14,backgroundColor:C.white,color:C.ink},
- overlay:{position:'absolute',top:0,right:0,left:0,bottom:0,backgroundColor:'rgba(9,20,42,.68)',justifyContent:'center',padding:14},
- modal:{width:'100%',backgroundColor:C.white,borderRadius:18,padding:20,maxHeight:'100%'}
-});
