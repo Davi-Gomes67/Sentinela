@@ -1,6 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 
-let instance;
+let connectionPromise;
 const examples = [
  [1,'BANCO EXEMPLO: sua conta será bloqueada hoje. Acesse banco-exemplo-seguro.test e confirme sua senha.','golpe',1,'Bancos não pedem senhas por mensagem. A urgência e o endereço não oficial são sinais de alerta. Entre no aplicativo oficial do banco.'],
  [1,'Banco Exemplo: compra de R$ 49,90 aprovada no cartão final 1234. Se não reconhecer, ligue para o número no verso do cartão.','legitima',2,'Não pede senha nem apresenta links. Recomenda conferir a informação por um canal oficial.'],
@@ -11,25 +11,45 @@ const examples = [
  [4,'Clínica Exemplo: sua consulta é amanhã às 14h. Responda 1 para confirmar ou 2 para remarcar.','legitima',2,'A mensagem pede apenas uma confirmação simples, sem solicitar senhas, documentos ou acesso a links.'],
  [5,'PARABÉNS! Você foi sorteado para ganhar um celular novo. Responda com seu nome completo e CPF.','golpe',1,'Prêmio inesperado com solicitação de CPF é um sinal de alerta. Não compartilhe dados em sorteios desconhecidos.']
 ];
-export async function database() {
- if (instance) return instance;
- const db = await SQLite.openDatabaseAsync('sentinela.db');
- await db.execAsync(`PRAGMA foreign_keys = ON;
- CREATE TABLE IF NOT EXISTS categoria (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL UNIQUE, descricao TEXT);
- CREATE TABLE IF NOT EXISTS simulacao (id INTEGER PRIMARY KEY AUTOINCREMENT, categoria_id INTEGER NOT NULL, mensagem TEXT NOT NULL, tipo TEXT NOT NULL CHECK(tipo IN ('golpe','legitima')), nivel INTEGER NOT NULL DEFAULT 1 CHECK(nivel BETWEEN 1 AND 3), explicacao TEXT NOT NULL, FOREIGN KEY(categoria_id) REFERENCES categoria(id) ON DELETE CASCADE);
- CREATE TABLE IF NOT EXISTS resposta (id INTEGER PRIMARY KEY AUTOINCREMENT, simulacao_id INTEGER NOT NULL, acertou INTEGER NOT NULL CHECK(acertou IN (0,1)), pontos INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(simulacao_id) REFERENCES simulacao(id) ON DELETE CASCADE);
- CREATE INDEX IF NOT EXISTS idx_simulacao_categoria_nivel ON simulacao(categoria_id,nivel);
- CREATE INDEX IF NOT EXISTS idx_resposta_simulacao ON resposta(simulacao_id);`);
- const count = await db.getFirstAsync('SELECT COUNT(*) AS total FROM categoria');
- if (count.total === 0) {
-  const cats = [['Falso aviso de banco','Mensagens que fingem ser do banco.'],['Falsa entrega','Cobranças e avisos falsos sobre encomendas.'],['Link suspeito','Links enganosos ou encurtados.'],['Pedido de dados pessoais','Pedidos indevidos de documentos e códigos.'],['Falso prêmio','Prêmios falsos para obter informações.']];
-  await db.withTransactionAsync(async () => {
-   for (const [nome, descricao] of cats) await db.runAsync('INSERT INTO categoria (nome, descricao) VALUES (?, ?)',nome,descricao);
-   for (const item of examples) await db.runAsync('INSERT INTO simulacao (categoria_id,mensagem,tipo,nivel,explicacao) VALUES (?,?,?,?,?)',...item);
+export function database() {
+ if (!connectionPromise) {
+  connectionPromise = initializeDatabase().catch(error => {
+   connectionPromise = undefined;
+   throw error;
   });
  }
- instance = db;
- return db;
+ return connectionPromise;
+}
+
+async function initializeDatabase() {
+ const db = await SQLite.openDatabaseAsync('sentinela.db');
+ try {
+  await db.execAsync(`PRAGMA foreign_keys = ON;
+  CREATE TABLE IF NOT EXISTS categoria (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL UNIQUE, descricao TEXT);
+  CREATE TABLE IF NOT EXISTS simulacao (id INTEGER PRIMARY KEY AUTOINCREMENT, categoria_id INTEGER NOT NULL, mensagem TEXT NOT NULL, tipo TEXT NOT NULL CHECK(tipo IN ('golpe','legitima')), nivel INTEGER NOT NULL DEFAULT 1 CHECK(nivel BETWEEN 1 AND 3), explicacao TEXT NOT NULL, FOREIGN KEY(categoria_id) REFERENCES categoria(id) ON DELETE CASCADE);
+  CREATE TABLE IF NOT EXISTS resposta (id INTEGER PRIMARY KEY AUTOINCREMENT, simulacao_id INTEGER NOT NULL, acertou INTEGER NOT NULL CHECK(acertou IN (0,1)), pontos INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY(simulacao_id) REFERENCES simulacao(id) ON DELETE CASCADE);
+  CREATE INDEX IF NOT EXISTS idx_simulacao_categoria_nivel ON simulacao(categoria_id,nivel);
+  CREATE INDEX IF NOT EXISTS idx_resposta_simulacao ON resposta(simulacao_id);`);
+  const count = await db.getFirstAsync('SELECT COUNT(*) AS total FROM categoria');
+  if (count.total === 0) {
+   const cats = [['Falso aviso de banco','Mensagens que fingem ser do banco.'],['Falsa entrega','Cobranças e avisos falsos sobre encomendas.'],['Link suspeito','Links enganosos ou encurtados.'],['Pedido de dados pessoais','Pedidos indevidos de documentos e códigos.'],['Falso prêmio','Prêmios falsos para obter informações.']];
+   await db.withTransactionAsync(async () => {
+    const categoryIds = [];
+    for (const [nome, descricao] of cats) {
+     const result = await db.runAsync('INSERT INTO categoria (nome, descricao) VALUES (?, ?)', nome, descricao);
+     categoryIds.push(result.lastInsertRowId);
+    }
+    for (const [categoryNumber, ...simulation] of examples) {
+     await db.runAsync('INSERT INTO simulacao (categoria_id,mensagem,tipo,nivel,explicacao) VALUES (?,?,?,?,?)',
+      categoryIds[categoryNumber - 1], ...simulation);
+    }
+   });
+  }
+  return db;
+ } catch (error) {
+  await db.closeAsync().catch(() => {});
+  throw error;
+ }
 }
 export const listCategories = async () => (await database()).getAllAsync('SELECT * FROM categoria ORDER BY nome');
 export const listSimulations = async (category=null, level=null) => {
