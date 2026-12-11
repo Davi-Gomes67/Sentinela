@@ -97,3 +97,5 @@ As mensagens e links são fictícios (`.test`); nunca abra o navegador para site
 A coleção inclui 20 banners com preços diferentes de 1.200 a 3.200 moedas. As raridades são classificações do jogo. Os originais ficam em `artwork/banners/` e as cópias para exibição em `assets/banners/`.
 
 Para gerar APK no EAS, autentique com `npx eas-cli login`, vincule o projeto com `npx eas-cli init`, configure a URL HTTPS da API em `EXPO_PUBLIC_SENTINELA_API_URL` no ambiente preview do EAS e execute `npx eas-cli build --platform android --profile preview`. A API e o PostgreSQL precisam estar publicados para usar as contas fora da rede local.
+
+O perfil EAS `preview` usa a API publicada em https://sentinela-api-two.vercel.app/api/account, com PostgreSQL Neon dedicado na região de São Paulo. O projeto Expo é https://expo.dev/accounts/jokasouzadevs-team/projects/sentinela. O endpoint é público e exige autenticação para operações de perfil e loja.
