@@ -8,3 +8,5 @@ web-build/
 *.db-shm
 .env*
 !.env.example
+
+.sentinela-data/
