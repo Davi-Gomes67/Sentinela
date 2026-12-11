@@ -3,6 +3,7 @@
 Aplicativo educativo para identificar golpes digitais. Implementação baseada no documento **E2_Sentinela**, seção 5, seguindo as cinco telas e as três tabelas previstas.
 
 ## Funcionalidades
+- **Conta:** cadastro, login, perfil e loja de avatares e banners.
 - **Início:** nível, pontos, barra de progresso e categoria recomendada pelo maior número de erros.
 - **Simulação:** sorteio de mensagem fictícia e escolha entre **Suspeita de golpe** e **Legítima**.
 - **Resultado:** correção, +10 pontos por acerto, sinais de alerta, orientações e próxima questão.
@@ -13,14 +14,41 @@ Aplicativo educativo para identificar golpes digitais. Implementação baseada n
 
 ## Executar
 
-Use Node.js 24 LTS (24.3.0 ou superior). Na pasta do projeto:
+Use Node.js 24 LTS. Instale com `npm ci` (`npm.cmd ci` no PowerShell se o Windows bloquear o script do npm).
 
-```bash
-npm ci
-npx expo start --clear
+### Navegador
+
+Em um terminal, rode `npm run api`. Em outro, rode `npm run web` e abra o endereço exibido pelo Expo. No PowerShell, use `npm.cmd run api` e `npm.cmd run web`. Se o terminal da API for fechado, abra-o novamente antes do próximo login. Por padrão, o banco de contas de desenvolvimento fica em `.sentinela-data/` no computador.
+
+### Expo Go
+
+Copie `.env.example` para `.env`. Defina `SENTINELA_API_HOST=0.0.0.0` e ajuste `EXPO_PUBLIC_SENTINELA_API_URL` para `http://IP_DO_PC:3001/api/account`. Use essa configuração de rede local com contas de teste. A API local recebe as solicitações dos aparelhos conectados à mesma rede.
+
+Rode `npm run api` e `npx expo start --clear` em terminais separados. Em PowerShell, use `npm.cmd` e `npx.cmd`. Abra o QR Code no Expo Go compatível com o SDK 58. Com a API publicada, informe a URL HTTPS e execute apenas o Expo.
+
+### Contas de produção
+
+1. Provisione um PostgreSQL do Sentinela. Configure `DATABASE_URL` somente no ambiente do servidor.
+2. Execute `npm run db:migrate` com a conexão do servidor antes de publicar. O comando pode ser executado novamente.
+3. Publique no Vercel a configuração deste repositório. A versão web usa `/api/account` na própria origem. Na versão Expo Go, use a URL HTTPS completa desse endpoint em `EXPO_PUBLIC_SENTINELA_API_URL`.
+
+O cadastro permite entrar com e-mail e senha. Ele não confirma a posse do endereço nem inclui recuperação de senha. Para conferir contas cadastradas com acesso administrativo no PostgreSQL, execute no painel do banco:
+
+```sql
+SELECT id, name, email, created_at
+FROM sentinela_accounts
+ORDER BY created_at DESC;
 ```
 
-Leia o QR Code com um Expo Go compatível com o SDK 58. No Android, a versão compatível também pode ser obtida em https://expo.dev/go. Se o Expo Go do seu aparelho usar outro SDK, uma opção é testar pelo navegador com `npm run web`. Para detalhes sobre versões do Expo Go e builds de desenvolvimento, consulte https://docs.expo.dev/troubleshooting/expo-go-version-mismatch/.
+### Perfil e catálogo
+
+A conta inicia com 100 moedas e ganha 10 no primeiro acerto de cada desafio oficial. Aquisições e seleções de avatar e banner ficam no PostgreSQL e acompanham a conta. As imagens ficam no código do app. Para incluir artes novas, coloque os arquivos em `assets/`, registre o identificador em `shared/catalog.json` e associe o arquivo em `src/accountAssets.js` com um `require` estático. Preserve o identificador de itens existentes para que compras e escolhas continuem válidas.
+
+O histórico de treino permanece no SQLite do aparelho, separado por conta. Respostas de versões anteriores ficam preservadas na base local, sem vínculo automático a uma conta recém-criada.
+
+### Verificações
+
+Rode `npm test` para executar os testes de contas, compras, recompensas e migração do SQLite. Para validar a tela num aparelho, cadastre e entre com uma conta de teste, abra Perfil, compre e equipe um item. Abra a mesma conta no navegador para conferir a sincronização.
 
 ## Estrutura
 

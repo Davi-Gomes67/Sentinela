@@ -1,0 +1,8 @@
+[
+  { "id": "escudo", "kind": "avatar", "name": "Escudo Sentinela", "price": 0, "color": "#1E3A8A", "symbol": "🛡️" },
+  { "id": "vigilante", "kind": "avatar", "name": "Vigilante", "price": 45, "color": "#6B3B7C", "symbol": "🦉" },
+  { "id": "investigador", "kind": "avatar", "name": "Investigador", "price": 65, "color": "#157268", "symbol": "🔎" },
+  { "id": "azul", "kind": "banner", "name": "Azul Sentinela", "price": 0, "color": "#1E3A8A", "symbol": "◆" },
+  { "id": "aurora", "kind": "banner", "name": "Aurora", "price": 55, "color": "#5B3BC2", "symbol": "✦" },
+  { "id": "radar", "kind": "banner", "name": "Radar", "price": 70, "color": "#186550", "symbol": "◎" }
+]
