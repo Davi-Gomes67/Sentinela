@@ -94,3 +94,29 @@ test('resposta incorreta não rende moedas e acerto repetido paga uma única vez
   const oversized = await call('profile', { padding: 'x'.repeat(5000) }, session);
   assert.equal(oversized.status, 413);
 });
+
+test('coleção de fotos permite equipar o avatar gratuito e comprar os nove extras', async () => {
+  const { default: catalog } = await import('../shared/catalog.json', { with: { type: 'json' } });
+  const fotos = catalog.filter(item => item.id.startsWith('foto-'));
+  assert.equal(fotos.length, 10);
+  const email = 'colecao@example.test';
+  await call('signup', { ...signup, email });
+  const login = await call('login', { email, password });
+  const session = { token: login.data.token };
+  let coins = login.data.profile.coins;
+  for (const item of fotos) {
+    assert.equal(item.kind, 'avatar');
+    if (item.price) {
+      assert.equal((await call('equip', { itemId: item.id }, session)).status, 403);
+      const result = await call('buy', { itemId: item.id }, session);
+      coins -= item.price;
+      assert.equal(result.data.coins, coins);
+    }
+    const equipped = await call('equip', { itemId: item.id }, session);
+    assert.equal(equipped.data.avatar, item.id);
+  }
+  const final = (await call('login', { email, password })).data.profile;
+  assert.equal(final.coins, 10);
+  assert.equal(final.avatar, fotos.at(-1).id);
+  assert.ok(fotos.every(item => final.owned.includes(item.id)));
+});
