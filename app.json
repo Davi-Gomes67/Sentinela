@@ -22,6 +22,12 @@
     },
     "plugins": [
       "expo-sqlite"
-    ]
+    ],
+    "owner": "jokasouzadevs-team",
+    "extra": {
+      "eas": {
+        "projectId": "f24ab3e8-dfa3-4934-a56f-82cb779d6be2"
+      }
+    }
   }
 }
