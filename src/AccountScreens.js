@@ -215,7 +215,7 @@ export function ProfileScreen({ account, request, logout, theme, ui }) {
           return (
             <Card key={item.id}>
               <View style={{ gap: 10 }}>
-                <Artwork item={item} width={kind === 'banner' ? '100%' : 58} height={58} radius={kind === 'banner' ? 10 : 29} />
+                <Artwork item={item} width={kind === 'banner' ? '100%' : 58} height={kind === 'banner' ? 122 : 58} radius={kind === 'banner' ? 10 : 29} />
                 <Text style={styles.cardTitle}>{item.name}</Text>
                 {item.rarity && <Text style={styles.body}>{item.rarity} · {price} moedas</Text>}
                 {active ? <Text style={styles.body}>Em uso</Text> : owned ? (

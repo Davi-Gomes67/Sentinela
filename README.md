@@ -93,3 +93,7 @@ As mensagens e links são fictícios (`.test`); nunca abra o navegador para site
 **Observação:** testes de execução no Expo Go físico ainda devem ser realizados pela equipe. A documentação da entrega inclui evidências (prints do aparelho e commits de cada integrante) que só podem ser produzidas pelos respectivos membros.
 
 .
+
+A coleção inclui 20 banners com preços diferentes de 1.200 a 3.200 moedas. As raridades são classificações do jogo. Os originais ficam em `artwork/banners/` e as cópias para exibição em `assets/banners/`.
+
+Para gerar APK no EAS, autentique com `npx eas-cli login`, vincule o projeto com `npx eas-cli init`, configure a URL HTTPS da API em `EXPO_PUBLIC_SENTINELA_API_URL` no ambiente preview do EAS e execute `npx eas-cli build --platform android --profile preview`. A API e o PostgreSQL precisam estar publicados para usar as contas fora da rede local.
