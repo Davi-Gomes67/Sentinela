@@ -42,9 +42,9 @@ ORDER BY created_at DESC;
 
 ### Perfil e catálogo
 
-A conta inicia com 100 moedas e ganha 10 no primeiro acerto de cada desafio oficial. Aquisições e seleções de avatar e banner ficam no PostgreSQL e acompanham a conta. As imagens ficam no código do app. Para incluir artes novas, coloque os arquivos em `assets/`, registre o identificador em `shared/catalog.json` e associe o arquivo em `src/accountAssets.js` com um `require` estático. Preserve o identificador de itens existentes para que compras e escolhas continuem válidas.
+A conta inicia com 100 moedas e ganha 10 no primeiro acerto de cada desafio oficial por dia (horário de Brasília). Cada acerto continua rendendo 10 pontos de desempenho, inclusive em repetições. Aquisições e seleções de avatar e banner ficam no PostgreSQL e acompanham a conta. As imagens ficam no código do app. Para incluir artes novas, coloque os arquivos em `assets/`, registre o identificador em `shared/catalog.json` e associe o arquivo em `src/accountAssets.js` com um `require` estático. Preserve o identificador de itens existentes para que compras e escolhas continuem válidas.
 
-A coleção de dez fotos inclui **Boné virado** grátis e nove avatares de **10 moedas** cada. As miniaturas em JPEG ficam em `assets/avatares/` e são compartilhadas pela loja e pelo perfil. Os arquivos originais ficam em `artwork/avatares/`, fora do pacote do aplicativo.
+Os dez avatares com foto têm preços diferentes de **1.200 a 3.200 moedas**, conforme a raridade atribuída na loja. O Escudo Sentinela continua gratuito. Contas anteriores mantêm o Boné virado e os itens que já adquiriram. As miniaturas em JPEG ficam em `assets/avatares/` e são compartilhadas pela loja e pelo perfil. Os arquivos originais ficam em `artwork/avatares/`, fora do pacote do aplicativo.
 
 O histórico de treino permanece no SQLite do aparelho, separado por conta. Respostas de versões anteriores ficam preservadas na base local, sem vínculo automático a uma conta recém-criada.
 

@@ -164,7 +164,8 @@ export function ProfileScreen({ account, request, logout, theme, ui }) {
   const performing = useRef(false);
   const avatar = catalog.find((item) => item.id === account.avatar) || catalog[0];
   const banner = catalog.find((item) => item.id === account.banner) || catalog.find((item) => item.kind === 'banner');
-  const items = catalog.filter((item) => item.kind === kind && (!onlyOwned || account.owned.includes(item.id)));
+  const items = catalog.filter((item) => item.kind === kind && (!onlyOwned || account.owned.includes(item.id)))
+    .sort((a, b) => a.price - b.price);
 
   async function perform(operation, message) {
     if (performing.current) return;
@@ -193,8 +194,8 @@ export function ProfileScreen({ account, request, logout, theme, ui }) {
           </View>
           <Text style={[styles.cardTitle, { marginTop: 10 }]}>{account.name}</Text>
           <Text style={styles.body}>{account.email}</Text>
-          <Text style={[styles.cardTitle, { color: C.accent, marginTop: 12 }]}>{account.coins} moedas</Text>
-          <Text style={styles.description}>Ganhe 10 moedas no primeiro acerto de cada desafio oficial.</Text>
+          <Text style={[styles.cardTitle, { color: C.accent, marginTop: 12 }]}>{account.coins.toLocaleString('pt-BR')} moedas</Text>
+          <Text style={styles.description}>Ganhe 10 moedas no primeiro acerto de cada desafio oficial por dia. A recompensa volta à meia-noite de Brasília.</Text>
         </View>
       </Card>
       <Text accessibilityRole="header" style={styles.sectionTitle}>Loja de personalização</Text>
@@ -210,23 +211,25 @@ export function ProfileScreen({ account, request, logout, theme, ui }) {
           const owned = account.owned.includes(item.id);
           const active = account[item.kind] === item.id;
           const confirming = selected === item.id;
+          const price = item.price.toLocaleString('pt-BR');
           return (
             <Card key={item.id}>
               <View style={{ gap: 10 }}>
                 <Artwork item={item} width={kind === 'banner' ? '100%' : 58} height={58} radius={kind === 'banner' ? 10 : 29} />
                 <Text style={styles.cardTitle}>{item.name}</Text>
+                {item.rarity && <Text style={styles.body}>{item.rarity} · {price} moedas</Text>}
                 {active ? <Text style={styles.body}>Em uso</Text> : owned ? (
                   <Button title="Equipar" accessibilityLabel={`Equipar ${item.name}`} disabled={busy} kind="secondary"
                     onPress={() => perform(() => request('equip', { itemId: item.id }), `${item.name} equipado.`)} />
                 ) : confirming ? (
                   <>
-                    <Button title={`Confirmar por ${item.price} moedas`} disabled={busy} onPress={() =>
-                      perform(async () => { await request('buy', { itemId: item.id }); setSelected(null); }, `${item.name} adicionado aos seus itens.`)} />
+                    <Button title={`Confirmar por ${price} moedas`} disabled={busy} onPress={() =>
+                      perform(async () => { await request('buy', { itemId: item.id, quotedPrice: item.price }); setSelected(null); }, `${item.name} adicionado aos seus itens.`)} />
                     <Button title="Cancelar compra" kind="secondary" disabled={busy} onPress={() => setSelected(null)} />
                   </>
                 ) : (
-                  <Button title={`Comprar por ${item.price} moedas`} disabled={busy || account.coins < item.price}
-                    accessibilityLabel={`Comprar ${item.name} por ${item.price} moedas`} onPress={() => setSelected(item.id)} />
+                  <Button title={`Comprar por ${price} moedas`} disabled={busy || account.coins < item.price}
+                    accessibilityLabel={`Comprar ${item.name} por ${price} moedas`} onPress={() => setSelected(item.id)} />
                 )}
               </View>
             </Card>

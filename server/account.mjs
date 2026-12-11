@@ -60,7 +60,7 @@ async function profile(db, accountId) {
   return { ...account, owned: [...catalog.filter((item) => item.price === 0).map((item) => item.id), ...account.purchased] };
 }
 
-async function updateItem(db, id, action, itemId) {
+async function updateItem(db, id, action, itemId, quotedPrice) {
   const item = catalogById.get(itemId);
   if (!item) throw new RequestError(404, 'Item indisponível.');
   return db.transaction(async (tx) => {
@@ -70,6 +70,7 @@ async function updateItem(db, id, action, itemId) {
       const purchase = await tx.query('SELECT 1 FROM sentinela_purchases WHERE account_id = $1 AND item_id = $2', [id, item.id]);
       if (!purchase.rows.length) {
         if (action === 'equip') throw new RequestError(403, 'Adquira o item para usar no perfil.');
+        if (item.rarity && quotedPrice !== item.price) throw new RequestError(409, 'O preço mudou. Atualize o app e confira o valor na loja.');
         if (rows[0].coins < item.price) throw new RequestError(409, 'Você ainda não tem moedas suficientes.');
         await tx.query('INSERT INTO sentinela_purchases (account_id, item_id) VALUES ($1, $2)', [id, item.id]);
         await tx.query('UPDATE sentinela_accounts SET coins = coins - $2 WHERE id = $1', [id, item.price]);
@@ -88,8 +89,10 @@ async function reward(db, id, challengeId, answer) {
   if (!challenge || answer !== challenge[2]) return { earned: 0 };
   const { rows } = await db.query(`
     WITH inserted AS (
-      INSERT INTO sentinela_rewards (account_id, challenge_id) VALUES ($1, $2)
-      ON CONFLICT DO NOTHING RETURNING account_id
+      INSERT INTO sentinela_rewards (account_id, challenge_id, reward_day) VALUES ($1, $2, (now() AT TIME ZONE 'America/Sao_Paulo')::date)
+      ON CONFLICT (account_id, challenge_id) DO UPDATE SET reward_day = EXCLUDED.reward_day
+      WHERE sentinela_rewards.reward_day < EXCLUDED.reward_day
+      RETURNING account_id
     )
     UPDATE sentinela_accounts SET coins = coins + 10
     WHERE id IN (SELECT account_id FROM inserted)
@@ -184,7 +187,7 @@ export function createHandler(db, { secureCookies = true } = {}) {
         return reply({ ok: true }, 200, { 'Set-Cookie': cookie('', 0) });
       }
       if (action === 'profile') return reply(await profile(db, id));
-      if (action === 'buy' || action === 'equip') return reply(await updateItem(db, id, action, body.itemId));
+      if (action === 'buy' || action === 'equip') return reply(await updateItem(db, id, action, body.itemId, body.quotedPrice));
       if (action === 'reward') return reply(await reward(db, id, body.challengeId, body.answer));
       throw new RequestError(400, 'Operação inválida.');
     } catch (error) {

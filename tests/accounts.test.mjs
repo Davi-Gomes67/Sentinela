@@ -81,7 +81,7 @@ test('catálogo fechado, compra simultânea, saldo e isolamento entre contas', a
   assert.equal(profile.data.coins, 100);
 });
 
-test('resposta incorreta não rende moedas e acerto repetido paga uma única vez', async () => {
+test('cada desafio paga uma vez por dia e pode voltar a render moedas no dia seguinte', async () => {
   const native = await call('login', { email, password });
   const session = { token: native.data.token };
   assert.equal((await call('reward', { challengeId: 0, answer: 'legitima' }, session)).data.earned, 0);
@@ -91,32 +91,56 @@ test('resposta incorreta não rende moedas e acerto repetido paga uma única vez
   ]);
   assert.deepEqual(rewards.map((r) => r.data.earned).sort(), [0, 10]);
   assert.equal((await call('profile', {}, session)).data.coins, 10);
+  await db.query("UPDATE sentinela_rewards SET reward_day = (now() AT TIME ZONE 'America/Sao_Paulo')::date - 1 WHERE account_id = $1 AND challenge_id = 0", [native.data.profile.id]);
+  assert.equal((await call('reward', { challengeId: 0, answer: 'golpe' }, session)).data.earned, 10);
+  assert.equal((await call('reward', { challengeId: 0, answer: 'golpe' }, session)).data.earned, 0);
+  assert.equal((await call('profile', {}, session)).data.coins, 20);
   const oversized = await call('profile', { padding: 'x'.repeat(5000) }, session);
   assert.equal(oversized.status, 413);
 });
 
-test('coleção de fotos permite equipar o avatar gratuito e comprar os nove extras', async () => {
+test('as dez fotos têm raridade, preços distintos e cobram o valor confirmado', async () => {
   const { default: catalog } = await import('../shared/catalog.json', { with: { type: 'json' } });
   const fotos = catalog.filter(item => item.id.startsWith('foto-'));
   assert.equal(fotos.length, 10);
+  assert.equal(new Set(fotos.map(item => item.price)).size, 10);
+  assert.ok(fotos.every(item => item.price >= 1200 && item.rarity && item.kind === 'avatar'));
   const email = 'colecao@example.test';
   await call('signup', { ...signup, email });
   const login = await call('login', { email, password });
   const session = { token: login.data.token };
-  let coins = login.data.profile.coins;
+  const total = fotos.reduce((sum, item) => sum + item.price, 0);
+  assert.equal(login.data.profile.coins, 100);
+  assert.ok(!login.data.profile.owned.some(id => id.startsWith('foto-')));
+  assert.equal((await call('buy', { itemId: fotos[0].id, quotedPrice: fotos[0].price }, session)).status, 409);
+  await db.query('UPDATE sentinela_accounts SET coins = $2 WHERE id = $1', [login.data.profile.id, total]);
+  let balance = total;
   for (const item of fotos) {
-    assert.equal(item.kind, 'avatar');
-    if (item.price) {
-      assert.equal((await call('equip', { itemId: item.id }, session)).status, 403);
-      const result = await call('buy', { itemId: item.id }, session);
-      coins -= item.price;
-      assert.equal(result.data.coins, coins);
-    }
-    const equipped = await call('equip', { itemId: item.id }, session);
-    assert.equal(equipped.data.avatar, item.id);
+    const body = { itemId: item.id };
+    assert.equal((await call('equip', body, session)).status, 403);
+    assert.equal((await call('buy', body, session)).status, 409);
+    assert.equal((await call('buy', { ...body, quotedPrice: 10 }, session)).status, 409);
+    const purchase = await call('buy', { ...body, quotedPrice: item.price }, session);
+    balance -= item.price;
+    assert.equal(purchase.data.coins, balance);
+    assert.equal((await call('equip', body, session)).data.avatar, item.id);
   }
   const final = (await call('login', { email, password })).data.profile;
-  assert.equal(final.coins, 10);
-  assert.equal(final.avatar, fotos.at(-1).id);
+  assert.equal(final.coins, 0);
   assert.ok(fotos.every(item => final.owned.includes(item.id)));
+});
+
+test('migração mantém o boné das contas antigas sem liberá-lo às novas', async () => {
+  const legacy = await PGlite.create();
+  try {
+    await migrateDatabase(legacy);
+    await legacy.query("DELETE FROM sentinela_migrations WHERE name = 'catalogo-fotos-v2'");
+    const insert = email => legacy.query("INSERT INTO sentinela_accounts (id,name,email,password_hash) VALUES (gen_random_uuid(),'Teste',$1,'teste') RETURNING id", [email]);
+    const old = (await insert('antiga@example.test')).rows[0].id;
+    await migrateDatabase(legacy);
+    await insert('nova@example.test');
+    await migrateDatabase(legacy);
+    const result = await legacy.query("SELECT account_id FROM sentinela_purchases WHERE item_id = 'foto-bone'");
+    assert.deepEqual(result.rows, [{ account_id: old }]);
+  } finally { await legacy.close(); }
 });

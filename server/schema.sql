@@ -36,3 +36,18 @@ CREATE TABLE IF NOT EXISTS sentinela_auth_limits (
   reset_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sentinela_auth_limits_reset_idx ON sentinela_auth_limits (reset_at);
+
+ALTER TABLE sentinela_rewards ADD COLUMN IF NOT EXISTS reward_day date
+  NOT NULL DEFAULT ((now() AT TIME ZONE 'America/Sao_Paulo')::date);
+
+CREATE TABLE IF NOT EXISTS sentinela_migrations (
+  name text PRIMARY KEY
+);
+
+WITH first_run AS (
+  INSERT INTO sentinela_migrations (name) VALUES ('catalogo-fotos-v2')
+  ON CONFLICT DO NOTHING RETURNING name
+)
+INSERT INTO sentinela_purchases (account_id, item_id)
+SELECT a.id, 'foto-bone' FROM sentinela_accounts a CROSS JOIN first_run
+ON CONFLICT DO NOTHING;
