@@ -1,10 +1,5 @@
-# Executar no navegador
+# Sentinela no navegador
 
-Com Node.js 24 LTS (24.3.0 ou superior), execute na pasta do projeto:
+Siga a seção **Navegador** do README para rodar a API e o Expo em terminais separados. O Metro encaminha `/api/account` à API local. A exportação web pronta para o Vercel é gerada com `npm run build:web`.
 
-```bash
-npm ci
-npm run web -- --clear
-```
-
-Abra o endereço local exibido pelo Expo. O Metro já configura o suporte a WebAssembly e os cabeçalhos de isolamento necessários para executar o SQLite no navegador. Se for publicar uma exportação estática, configure no servidor `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-Policy: credentialless`.
+No Vercel, configure `DATABASE_URL` e aplique a migração antes de usar o cadastro. O `vercel.json` inclui os cabeçalhos de isolamento necessários ao SQLite no navegador.

@@ -1,0 +1,58 @@
+[
+  [
+    1,
+    "BANCO EXEMPLO: sua conta será bloqueada hoje. Acesse banco-exemplo-seguro.test e confirme sua senha.",
+    "golpe",
+    1,
+    "Bancos não pedem senhas por mensagem. A urgência e o endereço não oficial são sinais de alerta. Entre no aplicativo oficial do banco."
+  ],
+  [
+    1,
+    "Banco Exemplo: compra de R$ 49,90 aprovada no cartão final 1234. Se não reconhecer, ligue para o número no verso do cartão.",
+    "legitima",
+    2,
+    "Não pede senha nem apresenta links. Recomenda conferir a informação por um canal oficial."
+  ],
+  [
+    2,
+    "Sua encomenda está parada. Pague a taxa de R$ 7,90 em entrega-rapida.test para liberar a entrega.",
+    "golpe",
+    1,
+    "Taxa surpresa e link externo são sinais comuns de golpe. Confira seu pedido diretamente no site ou aplicativo da loja."
+  ],
+  [
+    2,
+    "Loja Exemplo: seu pedido 4521 saiu para entrega. Acompanhe pelo aplicativo oficial da loja.",
+    "legitima",
+    1,
+    "É uma atualização informativa: não solicita dados pessoais nem exige clicar em links."
+  ],
+  [
+    3,
+    "Você ganhou um desconto exclusivo! Clique: bit.exemplo/xk29",
+    "golpe",
+    2,
+    "Links encurtados escondem o destino. Evite clicar e confira ofertas no site oficial."
+  ],
+  [
+    4,
+    "Oi, aqui é o suporte. Para atualizar seu cadastro, envie seu CPF e o código que chegou por SMS.",
+    "golpe",
+    3,
+    "Nunca compartilhe códigos recebidos por SMS. Eles podem permitir acesso indevido à sua conta."
+  ],
+  [
+    4,
+    "Clínica Exemplo: sua consulta é amanhã às 14h. Responda 1 para confirmar ou 2 para remarcar.",
+    "legitima",
+    2,
+    "A mensagem pede apenas uma confirmação simples, sem solicitar senhas, documentos ou acesso a links."
+  ],
+  [
+    5,
+    "PARABÉNS! Você foi sorteado para ganhar um celular novo. Responda com seu nome completo e CPF.",
+    "golpe",
+    1,
+    "Prêmio inesperado com solicitação de CPF é um sinal de alerta. Não compartilhe dados em sorteios desconhecidos."
+  ]
+]

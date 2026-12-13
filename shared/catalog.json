@@ -1,0 +1,320 @@
+[
+  {
+    "id": "escudo",
+    "kind": "avatar",
+    "name": "Escudo Sentinela",
+    "price": 0,
+    "color": "#1E3A8A",
+    "symbol": "🛡️"
+  },
+  {
+    "id": "foto-bone",
+    "kind": "avatar",
+    "name": "Boné virado",
+    "price": 1800,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Raro"
+  },
+  {
+    "id": "foto-dupla",
+    "kind": "avatar",
+    "name": "Dupla em campo",
+    "price": 3200,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Lendário"
+  },
+  {
+    "id": "foto-oculos-retro",
+    "kind": "avatar",
+    "name": "Óculos retrô",
+    "price": 2500,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Épico"
+  },
+  {
+    "id": "foto-coracao-eletrico",
+    "kind": "avatar",
+    "name": "Coração elétrico",
+    "price": 2800,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Lendário"
+  },
+  {
+    "id": "foto-gravata",
+    "kind": "avatar",
+    "name": "Dia de gravata",
+    "price": 1450,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Incomum"
+  },
+  {
+    "id": "foto-fundo-azul",
+    "kind": "avatar",
+    "name": "Fundo azul",
+    "price": 1200,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Incomum"
+  },
+  {
+    "id": "foto-camisa-azul",
+    "kind": "avatar",
+    "name": "Camisa azul",
+    "price": 2000,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Raro"
+  },
+  {
+    "id": "foto-sorriso",
+    "kind": "avatar",
+    "name": "Sorriso",
+    "price": 1300,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Incomum"
+  },
+  {
+    "id": "foto-chapeu",
+    "kind": "avatar",
+    "name": "Chapéu clássico",
+    "price": 2250,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Épico"
+  },
+  {
+    "id": "foto-terno",
+    "kind": "avatar",
+    "name": "Terno e gravata",
+    "price": 1600,
+    "color": "#1E3A8A",
+    "symbol": "●",
+    "rarity": "Raro"
+  },
+  {
+    "id": "vigilante",
+    "kind": "avatar",
+    "name": "Vigilante",
+    "price": 45,
+    "color": "#6B3B7C",
+    "symbol": "🦉"
+  },
+  {
+    "id": "investigador",
+    "kind": "avatar",
+    "name": "Investigador",
+    "price": 65,
+    "color": "#157268",
+    "symbol": "🔎"
+  },
+  {
+    "id": "azul",
+    "kind": "banner",
+    "name": "Azul Sentinela",
+    "price": 0,
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "aurora",
+    "kind": "banner",
+    "name": "Aurora",
+    "price": 55,
+    "color": "#5B3BC2",
+    "symbol": "✦"
+  },
+  {
+    "id": "radar",
+    "kind": "banner",
+    "name": "Radar",
+    "price": 70,
+    "color": "#186550",
+    "symbol": "◎"
+  },
+  {
+    "id": "banner-olhar-carmim",
+    "kind": "banner",
+    "name": "Olhar carmim",
+    "price": 2900,
+    "rarity": "Lendário",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-cowgirl-digital",
+    "kind": "banner",
+    "name": "Cowgirl digital",
+    "price": 2600,
+    "rarity": "Épico",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-espiral-rubra",
+    "kind": "banner",
+    "name": "Espiral rubra",
+    "price": 1400,
+    "rarity": "Incomum",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-conexao-artificial",
+    "kind": "banner",
+    "name": "Conexão artificial",
+    "price": 2400,
+    "rarity": "Épico",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-terminais-retro",
+    "kind": "banner",
+    "name": "Terminais retrô",
+    "price": 1800,
+    "rarity": "Raro",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-paint-retro",
+    "kind": "banner",
+    "name": "Paint retrô",
+    "price": 1500,
+    "rarity": "Incomum",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-equacoes",
+    "kind": "banner",
+    "name": "Equações luminosas",
+    "price": 2200,
+    "rarity": "Épico",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-colina-digital",
+    "kind": "banner",
+    "name": "Colina digital",
+    "price": 1700,
+    "rarity": "Raro",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-gatos-estelares",
+    "kind": "banner",
+    "name": "Gatos estelares",
+    "price": 2000,
+    "rarity": "Raro",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-telefone-felino",
+    "kind": "banner",
+    "name": "Telefone felino",
+    "price": 1900,
+    "rarity": "Raro",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-asas-douradas",
+    "kind": "banner",
+    "name": "Asas douradas",
+    "price": 3000,
+    "rarity": "Lendário",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-gatos-astronautas",
+    "kind": "banner",
+    "name": "Gatos astronautas",
+    "price": 2700,
+    "rarity": "Épico",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-toque-classico",
+    "kind": "banner",
+    "name": "Toque clássico",
+    "price": 2300,
+    "rarity": "Épico",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-erro-404",
+    "kind": "banner",
+    "name": "Erro 404",
+    "price": 1200,
+    "rarity": "Incomum",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-lua-carmim",
+    "kind": "banner",
+    "name": "Lua carmim",
+    "price": 2800,
+    "rarity": "Lendário",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-ceu-pixel",
+    "kind": "banner",
+    "name": "Céu em pixels",
+    "price": 1300,
+    "rarity": "Incomum",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-estrela-guia",
+    "kind": "banner",
+    "name": "Estrela-guia",
+    "price": 2500,
+    "rarity": "Épico",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-horizonte-orbital",
+    "kind": "banner",
+    "name": "Horizonte orbital",
+    "price": 3100,
+    "rarity": "Lendário",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-cosmos",
+    "kind": "banner",
+    "name": "Cosmos",
+    "price": 3200,
+    "rarity": "Lendário",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  },
+  {
+    "id": "banner-jardim-azul",
+    "kind": "banner",
+    "name": "Jardim azul",
+    "price": 2100,
+    "rarity": "Raro",
+    "color": "#1E3A8A",
+    "symbol": "◆"
+  }
+]

@@ -6,6 +6,8 @@ import { database, listCategories, listSimulations, randomSimulation, saveAnswer
 import { palettes, createStyles, resolveTheme, nextThemePreference } from './src/theme';
 import { readThemePreference, writeThemePreference } from './src/themePreference';
 import { uiIcons } from './src/uiIcons';
+import { AccountGate, ProfileScreen } from './src/AccountScreens';
+import officialChallenges from './shared/challenges.json';
 
 const ThemeContext = React.createContext(null);
 const themes = {
@@ -51,12 +53,12 @@ function Chip({text,selected,onPress}) {
  </TouchableOpacity>;
 }
 
-function Field({label,value,onChangeText,multiline=false,placeholder,invalid=false,helper,errorMessage}) {
+function Field({label,value,onChangeText,multiline=false,placeholder,invalid=false,helper,errorMessage,...inputProps}) {
  const { C, styles, themeMode } = useTheme();
  const [focused,setFocused] = useState(false);
  return <View style={styles.fieldGroup}>
   <Text style={styles.label}>{label}</Text>
-  <TextInput accessibilityLabel={label} accessibilityHint={invalid?'Campo obrigatório não preenchido':undefined} placeholder={placeholder} placeholderTextColor={C.muted} selectionColor={C.selection} keyboardAppearance={themeMode} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} style={[styles.input,multiline&&styles.multiline,invalid&&styles.inputError,focused&&!invalid&&styles.focus,focused&&invalid&&styles.inputErrorFocus]} multiline={multiline} value={value} onChangeText={onChangeText}/>
+  <TextInput {...inputProps} accessibilityLabel={label} accessibilityHint={invalid?'Campo obrigatório não preenchido':undefined} placeholder={placeholder} placeholderTextColor={C.muted} selectionColor={C.selection} keyboardAppearance={themeMode} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)} style={[styles.input,multiline&&styles.multiline,invalid&&styles.inputError,focused&&!invalid&&styles.focus,focused&&invalid&&styles.inputErrorFocus]} multiline={multiline} value={value} onChangeText={onChangeText}/>
   {invalid&&errorMessage?<Text style={styles.fieldError}>{errorMessage}</Text>:helper?<Text style={styles.fieldHelp}>{helper}</Text>:null}
  </View>;
 }
@@ -108,12 +110,16 @@ function NavItem({ico,label,selected,onPress}) {
  </TouchableOpacity>;
 }
 
-function AppInner(){
- const { C, styles, themeMode } = useTheme();
+const accountUI = { Button, Card, Chip, Field, Heading };
+
+function AppInner({ account, request, logout }){
+ const theme = useTheme();
+ const { C, styles, themeMode } = theme;
  const {width,fontScale} = useWindowDimensions();
  const compactHeader = width < 390 || fontScale >= 1.3;
  const wideLayout = width >= 860 && fontScale < 1.3;
  const scrollRef = useRef(null);
+ const savingAnswer = useRef(false);
  const bar = <StatusBar barStyle={themeMode==='dark'?'light-content':'dark-content'} backgroundColor={C.bg}/>;
  const [screen,setScreen]=useState('inicio'),[ready,setReady]=useState(false),[error,setError]=useState(''),[categories,setCategories]=useState([]),[items,setItems]=useState([]),[summary,setSummary]=useState(null),[current,setCurrent]=useState(null),[result,setResult]=useState(null),[filterCategory,setFilterCategory]=useState(null),[filterLevel,setFilterLevel]=useState(null),[mode,setMode]=useState(null),[editingCat,setEditingCat]=useState({nome:'',descricao:''}),[editingSim,setEditingSim]=useState({...blankSim}),[busy,setBusy]=useState(false);
 
@@ -143,22 +149,53 @@ function AppInner(){
  const filtersActive = filterCategory!==null||filterLevel!==null;
  const clearFilters = ()=>{setFilterCategory(null);setFilterLevel(null);};
 
- const refresh=useCallback(async()=>{const [c,i,s]=await Promise.all([listCategories(),listSimulations(),stats()]);setCategories(c);setItems(i);setSummary(s)},[]);
- useEffect(()=>{(async()=>{try{await database();await refresh();setReady(true)}catch(e){setError(String(e))}})()},[refresh]);
+ const refresh=useCallback(async()=>{const [c,i,s]=await Promise.all([listCategories(),listSimulations(),stats(account.id)]);setCategories(c);setItems(i);setSummary(s)},[account.id]);
+ const prepareGame = useCallback(async () => {
+  setError('');
+  try { await database(); await refresh(); setReady(true); }
+  catch (problem) { setError(String(problem)); }
+ }, [refresh]);
+ useEffect(() => { prepareGame(); }, [prepareGame]);
 
- const go=async (s)=>{setMode(null);await refresh();setScreen(s)};
+ const go = async (next) => {
+  setMode(null);
+  setScreen(next);
+  if (next === 'perfil') await request('profile').catch(() => {});
+ };
 
  const start=async(category=null,level=null)=>{try{const row=await randomSimulation(category,level);if(!row){Alert.alert('Sem simulações','Cadastre uma simulação com esse filtro em Conteúdo.');return}setCurrent(row);setResult(null);setScreen('simulacao')}catch(e){Alert.alert('Erro',String(e))}};
 
- const answer=async(choice)=>{if(busy||!current)return;setBusy(true);try{const correct=(choice===current.tipo);const pts=await saveAnswer(current.id,correct);setResult({correct,pts,choice});await refresh();setScreen('resultado')}catch(e){Alert.alert('Não foi possível registrar',String(e))}finally{setBusy(false)}};
-
+ const answer = async (choice) => {
+  if (savingAnswer.current || !current) return;
+  savingAnswer.current = true;
+  setBusy(true);
+  try {
+   const correct = choice === current.tipo;
+   const pts = await saveAnswer(current.id, correct, account.id);
+   setResult({correct,pts,choice});
+   await refresh();
+   setScreen('resultado');
+   const challengeId = officialChallenges.findIndex((row) => row[1] === current.mensagem && row[2] === current.tipo);
+   if (correct && challengeId !== -1) {
+    request('reward', {challengeId, answer: choice}).then(({earned}) => {
+     if (earned) {
+      setResult((previous) => previous?.choice === choice ? {...previous, earned} : previous);
+      return request('profile');
+     }
+    }).catch(() => {});
+   }
+  } catch (problem) {
+   Alert.alert('Não foi possível registrar', String(problem));
+  } finally {
+   savingAnswer.current = false;
+   setBusy(false);
+  }
+ };
  const perform=async(fn)=>{try{setBusy(true);await fn();await refresh();setMode(null)}catch(e){Alert.alert('Não foi possível salvar',String(e))}finally{setBusy(false)}};
 
  const confirmDelete=(name,fn)=>Alert.alert('Confirmar exclusão',`Excluir ${name}? Os registros relacionados também serão apagados.`,[{text:'Cancelar',style:'cancel'},{text:'Excluir',style:'destructive',onPress:()=>perform(fn)}]);
 
- if(error)return <SafeAreaView style={styles.root}>{bar}<View style={styles.center}><Text style={styles.heading}>Erro ao abrir banco de dados</Text><Text style={styles.body}>{error}</Text></View></SafeAreaView>;
 
- if(!ready)return <SafeAreaView style={styles.root}>{bar}<View style={styles.center}><ActivityIndicator size="large" color={C.primaryText}/><Text style={styles.description}>Preparando o Sentinela...</Text></View></SafeAreaView>;
 
  return <SafeAreaView style={styles.root}>
  {bar}
@@ -186,7 +223,15 @@ function AppInner(){
  <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1}}>
  <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content,width<360&&styles.contentCompact]} scrollEnabled={!mode} accessibilityElementsHidden={!!mode} importantForAccessibility={mode?'no-hide-descendants':'auto'}>
 
- {screen==='inicio'&&<>
+ {screen==='perfil' && <ProfileScreen account={account} request={request} logout={logout} theme={theme} ui={accountUI}/>}
+ {screen!=='perfil' && error && <Card>
+  <Heading title="Não foi possível abrir o banco de simulações" />
+  <Text style={styles.body}>{error}</Text>
+  <Button title="Tentar novamente" onPress={prepareGame}/>
+ </Card>}
+ {screen!=='perfil' && !ready && !error && <ActivityIndicator color={C.primaryText} accessibilityLabel="Preparando o Sentinela" />}
+
+ {ready&&screen==='inicio'&&<>
  <Heading eyebrow="Sua central de segurança" title="Aprenda a identificar golpes" description="Analise mensagens fictícias, descubra os sinais de alerta e evolua a cada resposta."/>
  <View style={[styles.homeLayout,wideLayout&&styles.homeWide]}>
  <View style={[styles.homeColumn,wideLayout&&styles.homeColumnWide]}>
@@ -212,7 +257,7 @@ function AppInner(){
  <View style={styles.half}><Button title="Desempenho" icon="chart" kind="secondary" onPress={()=>go('desempenho')}/></View>
  <View style={styles.half}><Button title="Conteúdo" icon="book" kind="secondary" onPress={()=>go('conteudo')}/></View>
  </View>
- <Text style={styles.footnote}>Todas as mensagens e endereços são fictícios. O app funciona offline, sem conta ou coleta de dados pessoais.</Text>
+ <Text style={styles.footnote}>Todas as mensagens e endereços são fictícios. O treino usa o banco local. A conta e a loja precisam de conexão.</Text>
  </>}
 
  {screen==='simulacao'&&current&&<>
@@ -235,6 +280,7 @@ function AppInner(){
  <Card style={{borderColor:result.correct?C.successBorder:C.errorBorder,backgroundColor:result.correct?C.successBg:C.errorBg}}>
  <IconLabel name={result.correct?"check":"alert"} color={result.correct?C.green:C.red} style={[styles.resultBig,{color:result.correct?C.green:C.red}]} size={24}>{result.correct?'Resposta correta':'Resposta incorreta'}</IconLabel>
  <Text style={styles.cardTitle}>{result.correct?`+${result.pts} pontos`:`${result.pts} pontos`}</Text>
+ {result.earned>0 && <Text style={styles.body}>+{result.earned} moedas</Text>}
  <Text style={styles.description}>A classificação correta era: <Text style={{fontWeight:'800'}}>{current.tipo==='golpe'?'Suspeita de golpe':'Legítima'}</Text>.</Text>
  </Card>
  <Card style={{marginTop:14}}>
@@ -251,7 +297,7 @@ function AppInner(){
  <Button title="Voltar ao início" kind="secondary" onPress={()=>go('inicio')}/>
  </>}
 
- {screen==='desempenho'&&<>
+ {ready&&screen==='desempenho'&&<>
  <Heading eyebrow="Seu aprendizado" title="Desempenho" description="Veja onde você foi bem e quais golpes merecem mais atenção."/>
  <View style={styles.two}>
  <Card style={styles.half}>
@@ -289,7 +335,7 @@ function AppInner(){
  <Button title="Voltar ao início" kind="secondary" onPress={()=>go('inicio')}/>
  </>}
 
- {screen==='conteudo'&&<>
+ {ready&&screen==='conteudo'&&<>
  <Heading eyebrow="Biblioteca de treinamento" title="Conteúdo" description="Filtre, cadastre, edite e exclua categorias e simulações de forma local."/>
  <Card style={styles.filterCard}>
  <Text accessibilityRole="header" style={styles.cardTitle}>Filtros</Text>
@@ -337,7 +383,7 @@ function AppInner(){
 
  </ScrollView>
 
- {screen==='conteudo'&&mode==='categoria'&&<FormModal onClose={()=>setMode(null)}>
+ {ready&&screen==='conteudo'&&mode==='categoria'&&<FormModal onClose={()=>setMode(null)}>
  <Text accessibilityRole="header" style={styles.modalTitle}>{editingCat.id?'Editar':'Nova'} categoria</Text>
  <Text style={styles.formHint}>Os campos com * são obrigatórios.</Text>
  <Field label="Nome *" helper={!editingCat.nome.trim()?"Preencha o nome para habilitar o botão Salvar.":undefined} placeholder="Ex.: Falsa entrega" value={editingCat.nome} onChangeText={v=>setEditingCat(p=>({...p,nome:v}))}/>
@@ -346,7 +392,7 @@ function AppInner(){
  <Button title="Cancelar" kind="secondary" onPress={()=>setMode(null)}/>
  </FormModal>}
 
- {screen==='conteudo'&&mode==='simulacao'&&<FormModal onClose={()=>setMode(null)}>
+ {ready&&screen==='conteudo'&&mode==='simulacao'&&<FormModal onClose={()=>setMode(null)}>
  <Text accessibilityRole="header" style={styles.modalTitle}>{editingSim.id?'Editar':'Nova'} simulação</Text>
  <Text style={styles.formHint}>Os campos com * são obrigatórios.</Text>
  <Text style={styles.label}>Categoria *</Text>
@@ -381,7 +427,7 @@ function AppInner(){
 
  <View style={styles.nav}>
   <View style={styles.navInner}>
-   {[['inicio','home','Início'],['desempenho','chart','Desempenho'],['conteudo','book','Conteúdo']].map(([key,ico,label])=><NavItem key={key} ico={ico} label={label} selected={screen===key||(key==='inicio'&&(screen==='simulacao'||screen==='resultado'))} onPress={()=>go(key)}/>)}
+   {[['inicio','home','Início'],['desempenho','chart','Desempenho'],['conteudo','book','Conteúdo'],['perfil','shield','Perfil']].map(([key,ico,label])=><NavItem key={key} ico={ico} label={label} selected={screen===key||(key==='inicio'&&(screen==='simulacao'||screen==='resultado'))} onPress={()=>go(key)}/>)}
   </View>
  </View>
  </SafeAreaView>
@@ -414,5 +460,5 @@ export default function App(){
   pendingWrite.current=pendingWrite.current.then(()=>writeThemePreference(next)).catch(()=>{});
  },[]);
  const theme={...themes[themeMode],preference,themeMode,toggleTheme};
- return <SafeAreaProvider><ThemeContext.Provider value={theme}><AppInner/></ThemeContext.Provider></SafeAreaProvider>;
+ return <SafeAreaProvider><ThemeContext.Provider value={theme}><AccountGate theme={theme} ui={accountUI}>{(session) => <AppInner key={session.account.id} {...session}/>}</AccountGate></ThemeContext.Provider></SafeAreaProvider>;
 }
